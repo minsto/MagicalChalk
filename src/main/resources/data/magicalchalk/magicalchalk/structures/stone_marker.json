@@ -1,0 +1,12 @@
+{
+  "id": "magicalchalk:stone_marker",
+  "name": "magicalchalk:stone_marker",
+  "sizeX": 3,
+  "sizeY": 4,
+  "sizeZ": 3,
+  "blocks": [
+    {"x": 1, "y": 0, "z": 1, "blockId": "minecraft:stone", "blockStateString": "minecraft:stone"},
+    {"x": 1, "y": 1, "z": 1, "blockId": "minecraft:stone_bricks", "blockStateString": "minecraft:stone_bricks"},
+    {"x": 1, "y": 2, "z": 1, "blockId": "minecraft:torch", "blockStateString": "minecraft:torch"}
+  ]
+}

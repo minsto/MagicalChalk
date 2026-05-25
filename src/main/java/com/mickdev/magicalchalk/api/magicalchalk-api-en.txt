@@ -1,0 +1,266 @@
+================================================================================
+  MAGICALCHALK — API TECHNICAL SHEET (EN)
+  Mod ID: magicalchalk | NeoForge 1.21.1 | Author: Mickdev
+================================================================================
+
+1. OVERVIEW
+--------------------------------------------------------------------------------
+MagicalChalk provides a public API allowing other mods to register pre-built
+structures and associate them with existing biomes (vanilla or third-party)
+without ever creating or modifying another mod's biomes.
+
+The API is supplied by the MagicalChalk mod installed on the server.
+DO NOT copy the api/ folder into another mod — use a compileOnly dependency
+or simply ship JSON files inside your own mod.
+
+
+2. REQUIREMENTS
+--------------------------------------------------------------------------------
+  - Minecraft 1.21.1 + NeoForge
+  - magicalchalk mod present in mods/ (server)
+  - For Java integration: optional compileOnly dependency on magicalchalk
+  - For JSON-only: no Java code required in the third-party mod
+
+
+3. STRUCTURE IDENTIFIERS (ResourceLocation)
+--------------------------------------------------------------------------------
+Each structure has a namespaced ID:
+
+  mymod:my_tower          -> recommended (avoids conflicts)
+  my_tower                -> becomes magicalchalk:my_tower (default namespace)
+
+Rules (StructureIds class):
+  - Storage key   : lowercase id (e.g. mymod:my_tower)
+  - File name     : namespace_path.json (e.g. mymod_my_tower.json)
+  - Config export : config/magicalchalk/structures/mymod_my_tower.json
+
+
+4. STRUCTURE JSON FORMAT
+--------------------------------------------------------------------------------
+Required fields:
+
+  id          : full ResourceLocation (e.g. "mymod:my_tower")
+  name        : same as id (compatibility)
+  sizeX       : width in blocks
+  sizeY       : height in blocks
+  sizeZ       : depth in blocks
+  blocks      : array of blocks relative to origin (0,0,0)
+
+Each block:
+
+  x, y, z           : relative position (integers)
+  blockId           : block ID (e.g. "minecraft:stone")
+  blockStateString  : full state string or simple name (may be "")
+
+Example:
+
+  {
+    "id": "mymod:my_tower",
+    "name": "mymod:my_tower",
+    "sizeX": 3,
+    "sizeY": 5,
+    "sizeZ": 3,
+    "blocks": [
+      {
+        "x": 1, "y": 0, "z": 1,
+        "blockId": "minecraft:stone_bricks",
+        "blockStateString": "minecraft:stone_bricks"
+      }
+    ]
+  }
+
+
+5. METHOD 1 — JSON INSIDE YOUR MOD (NO JAVA CODE)
+--------------------------------------------------------------------------------
+Path inside YOUR mod jar:
+
+  src/main/resources/data/<modid>/magicalchalk/structures/<name>.json
+
+Example:
+
+  src/main/resources/data/mymod/magicalchalk/structures/my_tower.json
+
+On server start, MagicalChalk automatically scans all files at:
+
+  data/*/magicalchalk/structures/*.json
+
+from every loaded mod.
+
+In-game usage (OP):
+  /magicalchalk mymod:my_tower
+
+Benefits:
+  - No compile dependency
+  - No Java code
+  - Update by recompiling your mod
+
+
+6. METHOD 2 — JSON IN SERVER CONFIG
+--------------------------------------------------------------------------------
+Flat folder (no vanilla/import/biomes/custom subfolders):
+
+  config/magicalchalk/structures/*.json
+
+Manual drop, export command, or .schem / .nbt / .litematic conversion.
+
+Admin commands:
+  /chalk export <name>     -> writes JSON to config/magicalchalk/structures/
+  /chalk import <name>     -> loads from config/magicalchalk/structures/
+  /chalk convert <file> <name>  -> converts schematic to JSON
+  /chalk reload            -> reloads config + datapacks + API event
+
+
+7. METHOD 3 — JAVA INTEGRATION (EVENT)
+--------------------------------------------------------------------------------
+Event class : RegisterMagicalChalkStructuresEvent
+Bus         : NeoForge (GAME)
+Timing      : server start, after config + datapack loading
+
+Example:
+
+  @EventBusSubscriber(modid = "mymod", bus = EventBusSubscriber.Bus.GAME)
+  public class MyModChalk {
+      @SubscribeEvent
+      public static void onRegister(RegisterMagicalChalkStructuresEvent event) {
+          ChalkStructure s = new ChalkStructure();
+          s.setSizeX(3); s.setSizeY(3); s.setSizeZ(3);
+          s.getBlocks().add(new ChalkStructureBlock(
+              new BlockPos(0, 0, 0),
+              ResourceLocation.parse("minecraft:stone"),
+              "minecraft:stone"
+          ));
+          event.registerStructure(
+              ResourceLocation.fromNamespaceAndPath("mymod", "spawn"),
+              s
+          );
+          event.bindBiome(
+              ResourceLocation.fromNamespaceAndPath("mymod", "spawn"),
+              ResourceLocation.parse("minecraft:plains")
+          );
+      }
+  }
+
+
+8. PUBLIC API CLASSES
+--------------------------------------------------------------------------------
+Package: com.mickdev.magicalchalk.api
+
+  MagicalChalkAPI
+    registerStructure(server, id, structure)  -> register in memory + SavedData
+    getStructure(server, id)                  -> read loaded structure
+    bindBiome(structureId, biomeId)           -> link to existing biome
+    bindBiomes(structureId, ...biomeIds)      -> multiple biomes
+    reload(server)                            -> full reload
+
+  StructureRegistry
+    register(id, structure)                   -> runtime cache
+    get(id)                                   -> cache lookup
+    keys()                                    -> key list
+
+  BiomeBindingRegistry
+    bind(structureId, biomeId)                -> additive (no overwrite)
+    getBindings(structureId)                  -> linked biome list
+    matches(structureId, biomeHolder, biomeKey)
+      -> true if no biomes linked OR current biome is in the list
+
+  StructureIds
+    parse(raw)        -> ResourceLocation (magicalchalk namespace if missing)
+    storageKey(id)    -> lowercase key
+    toFileName(id)    -> JSON file name
+
+Event package:
+  com.mickdev.magicalchalk.api.event.RegisterMagicalChalkStructuresEvent
+
+Network package:
+  com.mickdev.magicalchalk.api.network.ApiRegisterStructurePayload
+  com.mickdev.magicalchalk.api.network.ApiRegisterBiomeBindingPayload
+
+
+9. BIOME BINDINGS (NO CONFLICT WITH OTHER MODS)
+--------------------------------------------------------------------------------
+The API does NOT create biomes. It only stores associations:
+
+  structure mymod:temple  <->  terralith:skylands
+  structure mymod:temple  <->  biomesoplenty:orchard
+
+BiomeBindingRegistry.matches() behavior:
+  - No biomes linked  -> structure allowed everywhere (true)
+  - Biomes linked     -> true only if current biome is in the list
+
+Compatible with: vanilla, Terralith, Biomes O' Plenty, etc.
+Biome IDs must match those registered by the source mod.
+
+
+10. NETWORK PACKETS (OP LEVEL 2 REQUIRED)
+--------------------------------------------------------------------------------
+MagicalChalk payload version: 3
+
+  magicalchalk:api_register_structure (client -> server)
+    Content : structureId (String)
+    Action  : reload JSON from config/magicalchalk/structures/
+    Use case: Mohist / plugin / external tool bridge
+
+  magicalchalk:api_bind_biome (client -> server)
+    Content : structureId (String), biomeId (String)
+    Action  : add structure <-> biome link (additive)
+
+NeoForge send example:
+  PacketDistributor.sendToServer(
+      new ApiRegisterBiomeBindingPayload("mymod:temple", "terralith:skylands")
+  );
+
+
+11. SERVER START LOAD ORDER
+--------------------------------------------------------------------------------
+  1. Migrate legacy config subfolders (vanilla, import, biomes, custom)
+  2. Load config/magicalchalk/structures/*.json
+  3. Load data/*/magicalchalk/structures/*.json (all mods)
+  4. RegisterMagicalChalkStructuresEvent (Java registrations)
+  5. StructureRegistry indexing
+
+
+12. GRADLE DEPENDENCY (OPTIONAL — JAVA INTEGRATION)
+--------------------------------------------------------------------------------
+  dependencies {
+      compileOnly "..." // magicalchalk jar or project
+  }
+
+  neoforge.mods.toml:
+  [[dependencies.mymod]]
+      modId = "magicalchalk"
+      type = "optional"
+      ordering = "AFTER"
+      side = "SERVER"
+
+
+13. PLAYER / ADMIN COMMANDS RELATED TO THE API
+--------------------------------------------------------------------------------
+  /chalk                          -> chalk item + 2-click selection mode
+  /chalk magic create <name>      -> save selection (OP)
+  /chalk cancel                   -> cancel selection
+  /chalk export / import / convert / reload / remove
+  /magicalchalk                   -> list structures
+  /magicalchalk <id>              -> equip Magical Chalk with structure
+
+Permissions: admin OP 2 by default (LuckPerms / Youer compatible).
+
+
+14. WHAT NOT TO DO
+--------------------------------------------------------------------------------
+  X Copy the api/ folder into another mod
+  X Create vanilla/import/biomes/custom subfolders in config
+  X Use the same ID without a namespace (cross-mod conflict risk)
+  X Try to replace another mod's biomes through this API
+
+
+15. QUICK CHECKLIST FOR A THIRD-PARTY MOD
+--------------------------------------------------------------------------------
+  [ ] MagicalChalk installed on server
+  [ ] JSON in data/<modid>/magicalchalk/structures/
+  [ ] "id" field with your own namespace (modid:name)
+  [ ] /chalk reload or server restart
+  [ ] /magicalchalk <modid:name> to place
+
+================================================================================
+  End of technical sheet — MagicalChalk API v3
+================================================================================

@@ -1,0 +1,15 @@
+{
+  "id": "magicalchalk:oak_grove_shrine",
+  "name": "magicalchalk:oak_grove_shrine",
+  "sizeX": 5,
+  "sizeY": 3,
+  "sizeZ": 5,
+  "blocks": [
+    {"x": 0, "y": 0, "z": 0, "blockId": "minecraft:oak_log", "blockStateString": "minecraft:oak_log"},
+    {"x": 4, "y": 0, "z": 0, "blockId": "minecraft:oak_log", "blockStateString": "minecraft:oak_log"},
+    {"x": 0, "y": 0, "z": 4, "blockId": "minecraft:oak_log", "blockStateString": "minecraft:oak_log"},
+    {"x": 4, "y": 0, "z": 4, "blockId": "minecraft:oak_log", "blockStateString": "minecraft:oak_log"},
+    {"x": 2, "y": 0, "z": 2, "blockId": "minecraft:moss_block", "blockStateString": "minecraft:moss_block"},
+    {"x": 2, "y": 1, "z": 2, "blockId": "minecraft:lantern", "blockStateString": "minecraft:lantern"}
+  ]
+}
